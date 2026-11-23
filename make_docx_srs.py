@@ -1,4 +1,4 @@
-"""
+﻿"""
 Script to build the full 22-section Software Requirements Specification (.docx)
 for Knowledge Driven IoT Fault Diagnosis Assistant (P_311).
 Candidate: Deveshi Krishna | Roll No: 2400320310065
@@ -78,8 +78,8 @@ def build_srs_docx():
         ["Department / Program", "Electronics and Communication Engineering (ECE)"],
         ["Project Supervisor / Guide", "Ashish Kumar"],
         ["Batch / Academic Year", "Batch 2024–28 | Academic Year 2026–27"],
-        ["Live Web Application", "https://iot-fault-diagnosis-p311.streamlit.app/"],
-        ["Source Code Repository", "https://github.com/prakash22chinmay/iot-fault-diagnosis-p311"],
+        ["Live Web Application", "https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/"],
+        ["Source Code Repository", "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311"],
         ["Primary Language", "Python 3.11+"],
         ["UI & AI Framework", "Streamlit + FastAPI + Paho-MQTT + Scikit-Learn + Google Gemini LLM"],
         ["Prepared For", "Academic / Industrial IoT Knowledge-Driven Diagnostics Project Submission"]
@@ -104,8 +104,8 @@ def build_srs_docx():
         ["Document", "Software Requirements Specification"],
         ["Version", "1.0"],
         ["Release Status", "Baseline / Final Project Submission"],
-        ["Live Web Application", "https://iot-fault-diagnosis-p311.streamlit.app/"],
-        ["GitHub Repository", "https://github.com/prakash22chinmay/iot-fault-diagnosis-p311"],
+        ["Live Web Application", "https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/"],
+        ["GitHub Repository", "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311"],
         ["Platform", "Python 3.11+, Streamlit, FastAPI, Paho-MQTT, SQLite, scikit-learn, Google Gemini"],
         ["Data Inputs", "MQTT telemetry streams (broker.emqx.io) + simulated fleet physics + user symptoms + uploaded PDF/markdown technical manuals"],
         ["Primary Outputs", "24/7 web dashboard, ISO 10816-3 severity badges, RAG root-cause reports, prescribed step-by-step corrective actions, AI Copilot chat"],
@@ -181,7 +181,7 @@ def build_srs_docx():
     add_bullet(doc, "Deployed 24/7 on Streamlit Community Cloud and backed by dual Cloudflare HTTPS Quick Tunnels for instant mobile access across cellular 4G/5G networks.", bold_prefix="24/7 Universal Remote Access: ")
 
     style_heading_2(doc, "Expected Outcome")
-    add_body_p(doc, "A fully functional prototype deployed 24/7 on Streamlit Cloud (https://iot-fault-diagnosis-p311.streamlit.app/) and backed by a dual FastAPI REST/WebSocket server that enables plant operators to inspect streaming telemetry, inject realistic physical faults (Bearing Spalling, Stator Overheat, Cavitation, Rotor Unbalance, Phase Imbalance), review explainable AI root-cause percentages, and inspect structured step-by-step remediation plans.")
+    add_body_p(doc, "A fully functional prototype deployed 24/7 on Streamlit Cloud (https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/) and backed by a dual FastAPI REST/WebSocket server that enables plant operators to inspect streaming telemetry, inject realistic physical faults (Bearing Spalling, Stator Overheat, Cavitation, Rotor Unbalance, Phase Imbalance), review explainable AI root-cause percentages, and inspect structured step-by-step remediation plans.")
 
     add_callout(
         doc,
@@ -258,7 +258,7 @@ def build_srs_docx():
     add_bullet(doc, "Real-time MQTT messaging over EMQX Cloud (broker.emqx.io:1883) with QoS-0/1 delivery across iot/p311/telemetry/# and iot/p311/alerts/#.")
     add_bullet(doc, "RAG knowledge base containing ISO 10816 standards, motor fault catalogs, pump cavitation guides, compressor manuals, and OSHA LOTO procedures.")
     add_bullet(doc, "Multi-provider LLM diagnostic engine supporting Google Gemini, OpenAI GPT-4o-mini, and deterministic expert synthesis.")
-    add_bullet(doc, "Streamlit Community Cloud 24/7 deployment (https://iot-fault-diagnosis-p311.streamlit.app/).")
+    add_bullet(doc, "Streamlit Community Cloud 24/7 deployment (https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/).")
     add_bullet(doc, "Automated Cloudflare Quick Tunnel integration generating public HTTPS endpoints on startup.")
     add_bullet(doc, "Complete test suite (15 unit and integration tests passing 100%).")
 
@@ -323,8 +323,8 @@ def build_srs_docx():
     ]
     add_styled_table(doc, ["Module", "Purpose", "Key Outputs"], mod_data, col_widths=[1.8, 2.8, 2.2])
 
-    add_bullet(doc, "https://iot-fault-diagnosis-p311.streamlit.app/", bold_prefix="Live Web Application URL: ")
-    add_bullet(doc, "https://github.com/prakash22chinmay/iot-fault-diagnosis-p311", bold_prefix="GitHub Code Repository: ")
+    add_bullet(doc, "https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/", bold_prefix="Live Web Application URL: ")
+    add_bullet(doc, "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311", bold_prefix="GitHub Code Repository: ")
 
     doc.add_page_break()
 
@@ -528,7 +528,7 @@ def build_srs_docx():
     style_heading_1(doc, "18. External Interfaces and Communication")
     ext_data = [
         ["MQTT Broker", "MQTT v3.1.1 / v5.0", "TCP 1883 / TLS 8883", "Edge telemetry ingestion and alert publishing (broker.emqx.io)."],
-        ["Streamlit Cockpit", "HTTPS / WSS", "Port 8501 (Cloud: 443)", "Primary reactive user dashboard (https://iot-fault-diagnosis-p311.streamlit.app/)."],
+        ["Streamlit Cockpit", "HTTPS / WSS", "Port 8501 (Cloud: 443)", "Primary reactive user dashboard (https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/)."],
         ["FastAPI REST API", "HTTP / JSON", "Port 8000", "Programmatic REST endpoints (/api/devices, /api/diagnose)."],
         ["WebSocket Hub", "WS / WSS", "/ws/live", "Duplex streaming of real-time telemetry frames and threshold alerts."],
         ["Cloudflare Tunnel", "HTTPS / QUIC", "Port 443", "Automated zero-config public tunnel (https://*.trycloudflare.com)."],
@@ -586,10 +586,10 @@ def build_srs_docx():
     style_heading_1(doc, "21. Deployment, Maintenance and Future Enhancements")
     style_heading_2(doc, "21.1 Deployment Steps")
     add_bullet(doc, "Install Python 3.11+ on local workstation or cloud container.")
-    add_bullet(doc, "Clone Git repository: https://github.com/prakash22chinmay/iot-fault-diagnosis-p311.git")
+    add_bullet(doc, "Clone Git repository: https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311.git")
     add_bullet(doc, "Install dependencies via pip: pip install -r requirements.txt")
     add_bullet(doc, "Launch application locally: streamlit run streamlit_app.py (opens at localhost:8501).")
-    add_bullet(doc, "24/7 Live Cloud Production: https://iot-fault-diagnosis-p311.streamlit.app/")
+    add_bullet(doc, "24/7 Live Cloud Production: https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/")
     add_bullet(doc, "Configure EMQX Cloud broker credentials and Gemini API key in settings or Streamlit Secrets.")
 
     style_heading_2(doc, "21.2 Future Enhancements")
@@ -606,11 +606,11 @@ def build_srs_docx():
     # =========================================================================
     style_heading_1(doc, "22. Conclusion and References")
     style_heading_2(doc, "22.1 Conclusion")
-    add_body_p(doc, "This Software Requirements Specification defines an intelligent, full-stack cyber-physical platform for the Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311). The system bridges multi-sensor edge acquisition with an automated ISO 10816-3 vibration standard classifier, a hybrid vector RAG retrieval store, and a generative LLM diagnostic engine capable of synthesizing root-cause analyses and prioritized remediation actions in under 3 seconds. By hosting the application 24/7 on Streamlit Community Cloud (https://iot-fault-diagnosis-p311.streamlit.app/) and GitHub, the platform proves that enterprise-grade predictive maintenance can be delivered at zero ongoing operational cost.")
+    add_body_p(doc, "This Software Requirements Specification defines an intelligent, full-stack cyber-physical platform for the Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311). The system bridges multi-sensor edge acquisition with an automated ISO 10816-3 vibration standard classifier, a hybrid vector RAG retrieval store, and a generative LLM diagnostic engine capable of synthesizing root-cause analyses and prioritized remediation actions in under 3 seconds. By hosting the application 24/7 on Streamlit Community Cloud (https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/) and GitHub, the platform proves that enterprise-grade predictive maintenance can be delivered at zero ongoing operational cost.")
 
     style_heading_2(doc, "22.2 Key Deliverables")
-    add_bullet(doc, "https://iot-fault-diagnosis-p311.streamlit.app/", bold_prefix="Streamlit Web Cockpit: ")
-    add_bullet(doc, "https://github.com/prakash22chinmay/iot-fault-diagnosis-p311", bold_prefix="GitHub Code Repository: ")
+    add_bullet(doc, "https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/", bold_prefix="Streamlit Web Cockpit: ")
+    add_bullet(doc, "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311", bold_prefix="GitHub Code Repository: ")
     add_bullet(doc, "streamlit_app.py with custom dark SCADA theme.", bold_prefix="Streamlit Application: ")
     add_bullet(doc, "app/api/app.py with REST endpoints, WebSockets, and Cloudflare Tunnel.", bold_prefix="FastAPI Backend: ")
     add_bullet(doc, "Curated technical manuals in app/data/knowledge_docs/ indexed via TF-IDF.", bold_prefix="RAG Knowledge Base: ")
@@ -636,3 +636,4 @@ def build_srs_docx():
 
 if __name__ == "__main__":
     build_srs_docx()
+
