@@ -14,7 +14,9 @@ A production-grade, knowledge-driven industrial IoT condition monitoring and aut
 ## 📋 Project Identity
 - **Project Name**: Knowledge driven IoT fault diagnosis assistant
 - **Project ID**: `P_311`
-- **Core Technologies**: Python, MQTT, Retrieval-Augmented Generation (RAG), Large Language Models (LLM), FastAPI, WebSockets.
+- **Live 24/7 Streamlit App**: [https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/](https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/)
+- **GitHub Repository**: [https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311](https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311)
+- **Core Technologies**: Python, MQTT, Retrieval-Augmented Generation (RAG), Large Language Models (LLM), Streamlit, FastAPI, WebSockets.
 
 ---
 

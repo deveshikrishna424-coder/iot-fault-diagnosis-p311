@@ -18,7 +18,7 @@
 | **Department / Program** | Electronics and Communication Engineering (ECE) |
 | **Project Supervisor / Guide** | Ashish Kumar |
 | **Batch / Academic Year** | Batch 2024–28 \| Academic Year 2026–27 |
-| **Live Web Application (Streamlit)** | https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/ |
+| **Live Web Application (Streamlit)** | https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/ |
 | **Source Code Repository** | https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311 |
 | **Primary Language** | Python 3.11+ |
 | **Core Architecture & Frameworks** | Streamlit + FastAPI + Paho-MQTT + Scikit-Learn (TF-IDF Vector RAG) + Google Gemini / OpenAI LLM |
@@ -37,7 +37,7 @@
 | **Document** | Software Requirements Specification (SRS) |
 | **Version** | 1.0 |
 | **Release Status** | Baseline / Final Project Submission |
-| **Live Streamlit URL** | https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/ |
+| **Live Streamlit URL** | https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/ |
 | **GitHub Repository** | https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311 |
 | **Platform Stack** | Python 3.11+, Streamlit, FastAPI, Paho-MQTT, SQLite, scikit-learn, Google Gemini LLM |
 | **Data Inputs** | Real-time MQTT telemetry streams (`broker.emqx.io` / `mosquitto`), simulated industrial fleet physics, custom user symptom inputs, uploaded PDF/markdown technical manuals |
@@ -102,7 +102,7 @@ Project P_311 introduces an end-to-end knowledge-driven paradigm:
 2. The ingestion pipeline automatically calculates **ISO 10816-3 Mechanical Vibration Severity Zones** (Zone A: Good, Zone B: Acceptable, Zone C: Unsatisfactory, Zone D: Critical Danger) and assesses an overall **Equipment Health Index (0–100%)**.
 3. When telemetry anomalies or user-observed symptoms arise, a **Hybrid Vector Store (TF-IDF + N-gram Cosine Similarity)** queries indexed OEM manuals, failure mode catalogs, and FMEA troubleshooting trees.
 4. An **LLM Diagnostic Engine** (Google Gemini, OpenAI, or built-in offline Expert Knowledge Synthesizer) correlates the live sensor metrics with retrieved engineering citations to produce a structured diagnosis: failure mode identification, physical root-cause explanation, estimated remaining useful life (RUL), and numbered remediation steps assigned to specific technician roles (e.g., Vibration Analyst, Lubrication Specialist, Electrical Engineer).
-5. The complete platform is engineered for **24/7 global accessibility from any mobile device, tablet, or PC across any network** via Streamlit Community Cloud (`https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/`) and dual Cloudflare HTTPS Quick Tunnels.
+5. The complete platform is engineered for **24/7 global accessibility from any mobile device, tablet, or PC across any network** via Streamlit Community Cloud (`https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/`) and dual Cloudflare HTTPS Quick Tunnels.
 
 > **Primary problem addressed**: Raw sensor readings tell operators *that* a machine is failing, but cannot explain *why* or *what to do next*. Project P_311 converts raw telemetry into explainable, standards-compliant, actionable maintenance intelligence available 24/7.
 
@@ -176,7 +176,7 @@ Project P_311 delivers a lightweight, scalable, and modular software platform. B
   - `screw_compressor_fault_catalog.md`
   - `standard_fmea_procedures.md`
 - Multi-provider LLM reasoning supporting Google Gemini 1.5/2.0 Flash, OpenAI GPT-4o-mini, and deterministic expert synthesis.
-- 24/7 Streamlit Community Cloud deployment (`https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/`).
+- 24/7 Streamlit Community Cloud deployment (`https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/`).
 - Zero-config Cloudflare Quick Tunnel integration generating public HTTPS endpoints on startup.
 - Automated 15-test unit and integration test suite.
 
@@ -525,7 +525,7 @@ The knowledge repository (`app/data/knowledge_docs/`) contains authoritative eng
 | Interface | Protocol | Port / Method | Role |
 | :--- | :--- | :--- | :--- |
 | **MQTT Broker** | MQTT v3.1.1 / v5.0 | TCP 1883 / TLS 8883 | Primary telemetry ingestion and alert publishing (`broker.emqx.io`). |
-| **Streamlit Web UI** | HTTP / WebSocket | Port 8501 (Cloud: 443) | Primary reactive user dashboard (`https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/`). |
+| **Streamlit Web UI** | HTTP / WebSocket | Port 8501 (Cloud: 443) | Primary reactive user dashboard (`https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/`). |
 | **FastAPI REST API** | HTTP / JSON | Port 8000 | Programmatic REST endpoints for external SCADA integration. |
 | **WebSocket Hub** | WS / WSS | `/ws/live` | Duplex streaming of real-time telemetry frames and threshold alerts. |
 | **Cloudflare Tunnel** | HTTPS / QUIC | Port 443 | Zero-configuration 24/7 public tunnel (`https://*.trycloudflare.com`). |
@@ -591,7 +591,7 @@ OK
 1. **GitHub Repository**: All source code, configs, and documentation are committed to:  
    `https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311`
 2. **Streamlit Community Cloud**: Connected directly to the repository's `main` branch with `streamlit_app.py` as the entrypoint:  
-   `https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/`
+   `https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/`
 3. **Local Workstation / Server**:
    - Double-click `start_streamlit.bat` (launches Streamlit on port 8501).
    - Double-click `start_assistant.bat` (launches FastAPI + MQTT + Cloudflare Tunnel).
@@ -615,7 +615,7 @@ OK
 The **Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311)** represents a production-ready, full-stack implementation of knowledge-augmented predictive maintenance. By marrying real-time **MQTT sensor telemetry**, **ISO 10816-3 mechanical standards**, **hybrid vector RAG retrieval**, and **Large Language Model reasoning**, the platform delivers explainable root-cause diagnosis and actionable work orders in under 3 seconds. Deployed 24/7 on **Streamlit Community Cloud**, the platform demonstrates how modern AI can eliminate unplanned factory downtime at zero ongoing infrastructure cost.
 
 ### 22.2 Key Deliverables Summary
-- **Live Cloud Web Cockpit**: https://deveshikrishna424-coder-iot-fault-diagnosis-p311.streamlit.app/
+- **Live Cloud Web Cockpit**: https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/
 - **GitHub Repository**: https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311
 - **Streamlit Application**: `streamlit_app.py` with custom dark SCADA theme.
 - **FastAPI Backend**: `app/api/app.py` with REST endpoints, WebSockets, and Cloudflare Tunnel integration.
@@ -630,4 +630,5 @@ The **Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311)** repre
 4. **Scikit-Learn**: Pedregosa et al. (2011). *Scikit-learn: Machine Learning in Python*. JMLR 12, pp. 2825-2830.
 5. **Streamlit Community Cloud**: *Deploy, manage, and share your Streamlit apps for free*. Snowflake Inc.
 6. **Google Generative AI**: *Gemini API Documentation & Prompt Engineering Guide for Technical Retrieval*, Google DeepMind.
+
 

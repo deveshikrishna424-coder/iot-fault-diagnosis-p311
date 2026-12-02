@@ -4,6 +4,14 @@ This guide walks you through deploying **Project P_311: Knowledge driven IoT fau
 
 ---
 
+## 🌐 Live Public Deployment
+
+- **Live 24/7 Web App:** https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/
+- **Health Check Endpoint:** https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/_stcore/health
+- **GitHub Repository:** https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311
+
+---
+
 ## 🚀 Step 1: Create a GitHub Repository and Push
 
 The project is already initialized as a clean Git repository with all necessary files (`streamlit_app.py`, `requirements.txt`, `.streamlit/config.toml`, knowledge base, MQTT modules, etc.) committed.

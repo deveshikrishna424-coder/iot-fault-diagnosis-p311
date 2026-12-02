@@ -6,6 +6,7 @@ import json
 import sqlite3
 import threading
 import time
+from datetime import datetime
 from typing import Dict, List, Optional, Callable
 import paho.mqtt.client as mqtt
 
@@ -20,6 +21,10 @@ class MQTTManager:
         self.client_id = settings.MQTT_CLIENT_ID
         self.client: Optional[mqtt.Client] = None
         self.is_connected = False
+        self.started_at = datetime.utcnow()
+        self.total_messages = 0
+        self.last_telemetry_time: Optional[str] = None
+        self._last_alert_ts: Dict[str, float] = {}
         
         # In-memory fast cache of latest device state
         self.latest_devices: Dict[str, TelemetryData] = {}
@@ -123,20 +128,35 @@ class MQTTManager:
 
             with self._lock:
                 self.latest_devices[telemetry.device_id] = telemetry
+                self.total_messages += 1
+                self.last_telemetry_time = telemetry.timestamp
 
             # Store to SQLite database
             self._save_telemetry_to_db(telemetry)
 
-            # Auto alert if critical
-            if is_anomaly and iso_zone in ("Zone C", "Zone D"):
+            # Auto alert if anomaly or ISO warning/critical
+            if is_anomaly:
+                severity = (
+                    "CRITICAL"
+                    if iso_zone == "Zone D" or telemetry.temperature > 90
+                    else "WARNING"
+                )
                 alert_payload = {
                     "device_id": telemetry.device_id,
-                    "severity": "CRITICAL" if iso_zone == "Zone D" or telemetry.temperature > 90 else "WARNING",
+                    "severity": severity,
                     "fault_code": telemetry.fault_code,
-                    "message": f"ISO {iso_zone} violation: Vibration {telemetry.vibration_rms} mm/s, Temp {telemetry.temperature}°C",
-                    "timestamp": telemetry.timestamp
+                    "message": (
+                        f"ISO {iso_zone} ({telemetry.fault_code}): "
+                        f"Vib {telemetry.vibration_rms} mm/s, "
+                        f"Peak {telemetry.vibration_peak} g, "
+                        f"Temp {telemetry.temperature}°C"
+                    ),
+                    "timestamp": telemetry.timestamp,
+                    "resolved": False,
                 }
-                self.publish_alert(alert_payload)
+                if self._should_emit_alert(telemetry.device_id, telemetry.fault_code):
+                    self._handle_alert(alert_payload, persist=True)
+                    self.publish_alert(alert_payload)
 
             # Forward to WebSocket clients
             if self.ws_broadcast_callback:
@@ -148,17 +168,86 @@ class MQTTManager:
         except Exception as e:
             print(f"[MQTT] Validation error: {e}")
 
-    def _handle_alert(self, alert_data: dict):
+    def _should_emit_alert(self, device_id: str, fault_code: str, cooldown_sec: float = 15.0) -> bool:
+        """Throttle repeated identical alerts so alert logs stay readable."""
+        key = f"{device_id}:{fault_code}"
+        now = time.time()
+        last = self._last_alert_ts.get(key, 0.0)
+        if now - last >= cooldown_sec:
+            self._last_alert_ts[key] = now
+            return True
+        return False
+
+    def _handle_alert(self, alert_data: dict, persist: bool = False):
         with self._lock:
+            # Avoid duplicate echo if same device+timestamp already recorded locally
+            if any(
+                a.get("device_id") == alert_data.get("device_id")
+                and a.get("timestamp") == alert_data.get("timestamp")
+                for a in self.active_alerts[:10]
+            ):
+                return
             self.active_alerts.insert(0, alert_data)
-            if len(self.active_alerts) > 50:
+            if len(self.active_alerts) > 100:
                 self.active_alerts.pop()
+
+        if persist:
+            self._save_alert_to_db(alert_data)
 
         if self.ws_broadcast_callback:
             self.ws_broadcast_callback({
                 "type": "alert",
                 "data": alert_data
             })
+
+    def _save_alert_to_db(self, alert_data: dict):
+        """Persist alert into SQLite fault_alerts table."""
+        try:
+            with sqlite3.connect(DB_PATH) as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    INSERT INTO fault_alerts (device_id, severity, fault_code, message, timestamp, resolved)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        alert_data.get("device_id"),
+                        alert_data.get("severity", "WARNING"),
+                        alert_data.get("fault_code", "UNKNOWN"),
+                        alert_data.get("message", ""),
+                        alert_data.get("timestamp", datetime.utcnow().isoformat() + "Z"),
+                        1 if alert_data.get("resolved") else 0,
+                    ),
+                )
+                conn.commit()
+        except Exception as e:
+            print(f"[DB] Error saving alert: {e}")
+
+    def resolve_all_alerts(self):
+        """Mark active alerts as resolved in memory and database."""
+        with self._lock:
+            for alert in self.active_alerts:
+                alert["resolved"] = True
+        try:
+            with sqlite3.connect(DB_PATH) as conn:
+                conn.execute("UPDATE fault_alerts SET resolved = 1 WHERE resolved = 0")
+                conn.commit()
+        except Exception as e:
+            print(f"[DB] Error resolving alerts: {e}")
+
+    def get_monitoring_stats(self) -> Dict:
+        """Return runtime uptime and telemetry ingestion metrics."""
+        uptime_sec = int((datetime.utcnow() - self.started_at).total_seconds())
+        unresolved = sum(1 for a in self.active_alerts if not a.get("resolved", False))
+        return {
+            "uptime_seconds": uptime_sec,
+            "mqtt_connected": self.is_connected,
+            "broker": f"{self.broker_host}:{self.broker_port}",
+            "total_messages": self.total_messages,
+            "last_telemetry_time": self.last_telemetry_time,
+            "unresolved_alerts": unresolved,
+            "monitored_devices": len(self.latest_devices),
+        }
 
     def _save_telemetry_to_db(self, t: TelemetryData):
         try:

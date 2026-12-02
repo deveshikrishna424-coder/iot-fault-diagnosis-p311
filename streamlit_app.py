@@ -2,11 +2,13 @@
 Streamlit Application for Project P_311: Knowledge driven IoT fault diagnosis assistant.
 Supports 24/7 deployment on Streamlit Community Cloud (share.streamlit.io).
 """
-import os
-import sys
 import asyncio
-from pathlib import Path
+import os
+import sqlite3
+import sys
+import time
 from datetime import datetime
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -14,39 +16,118 @@ import streamlit as st
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.config import settings
-from app.models.telemetry import TelemetryData
-from app.models.diagnosis import DiagnosisRequest
-from app.mqtt.simulator import iot_simulator
-from app.mqtt.client import mqtt_manager
-from app.rag.store import vector_store
+from app.config import DB_PATH, settings
 from app.llm.diagnosis_engine import diagnostic_engine
+from app.models.diagnosis import DiagnosisRequest
+from app.models.telemetry import TelemetryData
+from app.mqtt.client import mqtt_manager
+from app.mqtt.simulator import iot_simulator
+from app.rag.store import vector_store
+
+LIVE_APP_URL = "https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/"
+LIVE_HEALTH_URL = f"{LIVE_APP_URL}_stcore/health"
+GITHUB_REPO_URL = "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311"
 
 # --- Page Config ---
 st.set_page_config(
     page_title="P_311: IoT Fault Diagnosis Assistant",
     page_icon="⚙️",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# --- Background Services Initialization (Cached) ---
+
+def _run_async(coro):
+    """Run an async coroutine safely inside Streamlit regardless of loop state."""
+    try:
+        return asyncio.run(coro)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        try:
+            return loop.run_until_complete(coro)
+        finally:
+            loop.close()
+
+
+def _format_uptime(seconds: int) -> str:
+    days, rem = divmod(max(0, seconds), 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, secs = divmod(rem, 60)
+    if days > 0:
+        return f"{days}d {hours:02d}h {minutes:02d}m {secs:02d}s"
+    return f"{hours:02d}h {minutes:02d}m {secs:02d}s"
+
+
+# --- Background Services Initialization (Cached across 24/7 sessions) ---
 @st.cache_resource
 def init_backend_services():
     """Start MQTT manager, Simulator, and index RAG vector base."""
-    # Ensure vector store is loaded
     if not vector_store.chunks:
         vector_store.load_and_index()
-    # Start MQTT loop if not running
     mqtt_manager.start()
-    # Start telemetry simulator
     iot_simulator.start()
     return True
 
+
 init_backend_services()
 
+
+# --- Helper: Ensure background threads stay alive and get latest telemetry ---
+def get_fleet_telemetry():
+    if not iot_simulator.running:
+        iot_simulator.start()
+    fleet = {}
+    for dev_id, dev_cfg in iot_simulator.devices.items():
+        if dev_id not in mqtt_manager.latest_devices:
+            raw = iot_simulator._generate_telemetry(dev_cfg)
+            mqtt_manager._handle_telemetry(raw)
+        fleet[dev_id] = mqtt_manager.latest_devices[dev_id]
+    return fleet
+
+
+def fetch_device_history(device_id: str, limit: int = 30):
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT timestamp, vibration_rms, vibration_peak, temperature, current_draw, health_index
+                FROM telemetry_logs
+                WHERE device_id = ?
+                ORDER BY id DESC LIMIT ?
+                """,
+                (device_id, limit),
+            )
+            return [dict(r) for r in cur.fetchall()][::-1]
+    except Exception:
+        return []
+
+
+def fetch_recent_alerts(limit: int = 25):
+    alerts = list(mqtt_manager.active_alerts[:limit])
+    if alerts:
+        return alerts
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT device_id, severity, fault_code, message, timestamp, resolved
+                FROM fault_alerts
+                ORDER BY id DESC LIMIT ?
+                """,
+                (limit,),
+            )
+            return [dict(r) for r in cur.fetchall()]
+    except Exception:
+        return []
+
+
 # --- Custom CSS for Industrial Dashboard Aesthetic ---
-st.markdown("""
+st.markdown(
+    """
 <style>
     .main-title {
         font-size: 1.8rem;
@@ -74,6 +155,16 @@ st.markdown("""
         font-size: 0.8rem;
         font-weight: bold;
     }
+    .badge-live {
+        background-color: #052e16;
+        color: #34d399;
+        border: 1px solid #10b981;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-family: monospace;
+        font-size: 0.8rem;
+        font-weight: bold;
+    }
     .metric-card {
         background-color: #121826;
         border: 1px solid rgba(255, 255, 255, 0.08);
@@ -85,34 +176,46 @@ st.markdown("""
     .status-warning { color: #fbbf24; font-weight: bold; }
     .status-critical { color: #f87171; font-weight: bold; }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 # --- Top Header ---
 col_h1, col_h2 = st.columns([3, 1])
 with col_h1:
-    st.markdown("""
+    st.markdown(
+        """
     <div style="display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 2rem;">⚙️</span>
         <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span class="main-title">Knowledge Driven IoT Fault Diagnosis Assistant</span>
                 <span class="badge-p311">P_311</span>
                 <span class="badge-rag">RAG + LLM</span>
+                <span class="badge-live">● 24/7 LIVE</span>
             </div>
             <p style="color: #94a3b8; font-size: 0.85rem; margin-top: 2px;">
                 24/7 Universal Remote Condition Monitoring & Root-Cause Remediation
             </p>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 with col_h2:
-    st.markdown(f"""
+    stats_hdr = mqtt_manager.get_monitoring_stats()
+    mqtt_color = "#34d399" if stats_hdr["mqtt_connected"] else "#fbbf24"
+    mqtt_state = "Connected" if stats_hdr["mqtt_connected"] else "Local Sim Active"
+    st.markdown(
+        f"""
     <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; padding-top: 8px;">
-        <div>📡 MQTT: <code style="color: #34d399;">{settings.MQTT_BROKER_HOST}</code></div>
+        <div>📡 MQTT: <code style="color: {mqtt_color};">{settings.MQTT_BROKER_HOST} ({mqtt_state})</code></div>
         <div>🧠 Knowledge: <code style="color: #22d3ee;">{len(vector_store.chunks)} Chunks Indexed</code></div>
     </div>
-    """, unsafe_allow_html=True)
+    """,
+        unsafe_allow_html=True,
+    )
 
 st.divider()
 
@@ -120,26 +223,24 @@ st.divider()
 st.sidebar.image("https://img.icons8.com/fluency/96/processor.png", width=64)
 st.sidebar.title("Configuration & Controls")
 
-# LLM Provider selection
 provider_choice = st.sidebar.selectbox(
     "🤖 LLM Diagnostic Provider",
     options=["gemini", "openai", "expert_fallback"],
     format_func=lambda x: {
         "gemini": "Google Gemini (Recommended)",
         "openai": "OpenAI GPT-4o-mini",
-        "expert_fallback": "Expert Knowledge RAG Synthesizer (Offline/Zero Setup)"
+        "expert_fallback": "Expert Knowledge RAG Synthesizer (Offline/Zero Setup)",
     }.get(x, x),
-    index=0
+    index=0,
 )
 settings.LLM_PROVIDER = provider_choice
 
-# API Key input
 if provider_choice == "gemini":
     gemini_key = st.sidebar.text_input(
         "Gemini API Key",
         value=settings.GEMINI_API_KEY,
         type="password",
-        help="Enter your Google Gemini API Key or leave empty to use expert synthesis fallback."
+        help="Enter your Google Gemini API Key or leave empty to use expert synthesis fallback.",
     )
     if gemini_key:
         settings.GEMINI_API_KEY = gemini_key
@@ -149,7 +250,7 @@ elif provider_choice == "openai":
     openai_key = st.sidebar.text_input(
         "OpenAI API Key",
         value=settings.OPENAI_API_KEY,
-        type="password"
+        type="password",
     )
     if openai_key:
         settings.OPENAI_API_KEY = openai_key
@@ -157,47 +258,52 @@ elif provider_choice == "openai":
 
 st.sidebar.markdown("---")
 
-# Refresh Control
-auto_refresh = st.sidebar.checkbox("🔄 Live Telemetry Stream", value=True)
-if auto_refresh:
-    refresh_sec = st.sidebar.slider("Refresh interval (seconds)", min_value=2, max_value=10, value=3)
-    # Streamlit rerun mechanism
-    import time
-    time.sleep(0.01)
+# Live Auto-Refresh Control
+auto_refresh = st.sidebar.checkbox("🔄 Live 24/7 Auto-Refresh Stream", value=True)
+refresh_sec = st.sidebar.slider("Refresh interval (seconds)", min_value=2, max_value=15, value=3)
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("### 🌍 Public 24/7 Access")
+st.sidebar.markdown(f"[Open Live App]({LIVE_APP_URL})")
+st.sidebar.markdown(f"[Health Endpoint]({LIVE_HEALTH_URL})")
+st.sidebar.markdown(f"[GitHub Repo]({GITHUB_REPO_URL})")
 
 # Navigation tabs
-tab_dash, tab_diag, tab_chat, tab_inject, tab_kb, tab_deploy = st.tabs([
-    "📊 Fleet Telemetry Dashboard",
-    "🔬 Knowledge-Driven Diagnosis",
-    "💬 AI Copilot Chat",
-    "🧪 Fault Injection Lab",
-    "📚 RAG Knowledge Base",
-    "🌐 24/7 Cloud Deployment"
-])
+tab_dash, tab_monitor, tab_diag, tab_chat, tab_inject, tab_kb, tab_deploy = st.tabs(
+    [
+        "📊 Fleet Telemetry Dashboard",
+        "🚨 24/7 Live Monitor & Alerts",
+        "🔬 Knowledge-Driven Diagnosis",
+        "💬 AI Copilot Chat",
+        "🧪 Fault Injection Lab",
+        "📚 RAG Knowledge Base",
+        "🌐 24/7 Cloud & Keep-Alive",
+    ]
+)
 
-# --- Helper: Generate or Get Latest Device Telemetry ---
-def get_fleet_telemetry():
-    fleet = {}
-    for dev_id, dev_cfg in iot_simulator.devices.items():
-        # Generate tick if not in latest_devices
-        if dev_id not in mqtt_manager.latest_devices:
-            raw = iot_simulator._generate_telemetry(dev_cfg)
-            mqtt_manager._handle_telemetry(raw)
-        fleet[dev_id] = mqtt_manager.latest_devices[dev_id]
-    return fleet
 
-# ==============================================================================
-# TAB 1: FLEET TELEMETRY DASHBOARD
-# ==============================================================================
-with tab_dash:
+def _render_fleet_dashboard_body():
     fleet = get_fleet_telemetry()
-    
+    stats = mqtt_manager.get_monitoring_stats()
+
+    # Live System Monitoring Strip
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("System Status", "ONLINE 24/7", delta="Cloud Active")
+    m2.metric("Service Uptime", _format_uptime(stats["uptime_seconds"]))
+    m3.metric("Monitored Assets", f"{stats['monitored_devices']} / 4")
+    m4.metric("Telemetry Packets", f"{stats['total_messages']:,}")
+    m5.metric(
+        "Active Alerts",
+        stats["unresolved_alerts"],
+        delta="All Clear" if stats["unresolved_alerts"] == 0 else "Attention Required",
+        delta_color="normal" if stats["unresolved_alerts"] == 0 else "inverse",
+    )
+
     st.subheader("Monitored Equipment Fleet")
     cols = st.columns(len(fleet))
 
     for idx, (dev_id, t) in enumerate(fleet.items()):
         with cols[idx]:
-            # Status badge
             if t.iso_zone == "Zone D" or t.temperature > 85:
                 status_color = "status-critical"
                 status_text = "CRITICAL"
@@ -211,7 +317,8 @@ with tab_dash:
                 status_text = "HEALTHY"
                 card_border = "#10b981"
 
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div class="metric-card" style="border-left: 4px solid {card_border};">
                 <div style="display: flex; justify-content: space-between; align-items: start;">
                     <div>
@@ -249,61 +356,136 @@ with tab_dash:
                     Fault: <code style="color: #f59e0b;">{t.fault_code}</code>
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
             if st.button(f"Diagnose {dev_id}", key=f"diag_btn_{dev_id}", use_container_width=True):
                 st.session_state["target_diag_device"] = dev_id
                 st.session_state["trigger_diag"] = True
+                st.info(f"Selected {dev_id}. Switch to the '🔬 Knowledge-Driven Diagnosis' tab to inspect results.")
 
-    # Real-Time Telemetry Trends
-    st.markdown("### 📈 Live Vibration Velocity Trend (ISO 10816-3)")
-    sel_chart_dev = st.selectbox("Select Machine for Trend Graph", list(fleet.keys()), index=0)
-    
-    # Fetch historical readings from DB
-    import sqlite3
-    from app.config import DB_PATH
-    history_records = []
-    try:
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.row_factory = sqlite3.Row
-            cur = conn.cursor()
-            cur.execute("""
-                SELECT timestamp, vibration_rms, vibration_peak, temperature, current_draw 
-                FROM telemetry_logs 
-                WHERE device_id = ? 
-                ORDER BY id DESC LIMIT 25
-            """, (sel_chart_dev,))
-            history_records = [dict(r) for r in cur.fetchall()][::-1]
-    except Exception as e:
-        pass
+    st.markdown("### 📈 Live Multi-Sensor Telemetry Trends (ISO 10816-3)")
+    sel_chart_dev = st.selectbox("Select Machine for Trend Graph", list(fleet.keys()), index=0, key="dash_chart_dev")
 
+    history_records = fetch_device_history(sel_chart_dev, limit=30)
     if history_records:
         df = pd.DataFrame(history_records)
         df["time"] = pd.to_datetime(df["timestamp"]).dt.strftime("%H:%M:%S")
-        chart_df = df.set_index("time")[["vibration_rms", "vibration_peak"]]
-        st.line_chart(chart_df, color=["#06b6d4", "#f59e0b"])
-        st.caption("ISO 10816 Thresholds: Zone A (<1.4 mm/s) | Zone B (1.4 - 2.8 mm/s) | Zone C (2.8 - 4.5 mm/s) | Zone D (>4.5 mm/s)")
+        c_left, c_right = st.columns(2)
+        with c_left:
+            st.caption("Vibration Velocity RMS (mm/s) & Peak Acceleration (g)")
+            st.line_chart(df.set_index("time")[["vibration_rms", "vibration_peak"]], color=["#06b6d4", "#f59e0b"])
+        with c_right:
+            st.caption("Bearing/Winding Temperature (°C) & Health Index (%)")
+            st.line_chart(df.set_index("time")[["temperature", "health_index"]], color=["#ef4444", "#10b981"])
+        st.caption(
+            f"Last updated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC | "
+            "ISO 10816 Thresholds: Zone A (<1.4 mm/s) | Zone B (1.4 - 2.8 mm/s) | Zone C (2.8 - 4.5 mm/s) | Zone D (>4.5 mm/s)"
+        )
     else:
         st.info("Generating telemetry history... Readings will appear after a few seconds.")
 
+
+def _render_live_monitor_body():
+    fleet = get_fleet_telemetry()
+    stats = mqtt_manager.get_monitoring_stats()
+
+    st.subheader("📡 24/7 Real-Time Monitoring & Anomaly Feed")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("MQTT Broker", "Connected" if stats["mqtt_connected"] else "Local Sim Fallback", stats["broker"])
+    c2.metric("Continuous Uptime", _format_uptime(stats["uptime_seconds"]))
+    c3.metric("Last Telemetry UTC", (stats["last_telemetry_time"] or "Initializing...")[:19].replace("T", " "))
+    c4.metric("Total Events Logged", f"{stats['total_messages']:,}")
+
+    # Fleet Summary Table
+    st.markdown("#### 🏭 Live Asset Telemetry Matrix")
+    rows = []
+    for dev_id, t in fleet.items():
+        rows.append(
+            {
+                "Device ID": t.device_id,
+                "Type": t.device_type,
+                "Health (%)": t.health_index,
+                "ISO Zone": t.iso_zone,
+                "Vib RMS (mm/s)": t.vibration_rms,
+                "Peak (g)": t.vibration_peak,
+                "Temp (°C)": t.temperature,
+                "Current (A)": t.current_draw,
+                "Pressure (bar)": t.pressure if t.pressure is not None else "-",
+                "Fault Code": t.fault_code,
+                "Anomaly": "YES" if t.is_anomaly else "NO",
+            }
+        )
+    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    # Active Alerts Feed
+    hdr_col, btn_col = st.columns([3, 1])
+    with hdr_col:
+        st.markdown("#### 🚨 Live Fault & Anomaly Alert Log")
+    with btn_col:
+        if st.button("✅ Acknowledge All Alerts", use_container_width=True):
+            mqtt_manager.resolve_all_alerts()
+            st.success("All active alerts marked as resolved.")
+
+    alerts = fetch_recent_alerts(limit=25)
+    if alerts:
+        alert_df = pd.DataFrame(alerts)
+        display_cols = [c for c in ["timestamp", "device_id", "severity", "fault_code", "message", "resolved"] if c in alert_df.columns]
+        st.dataframe(alert_df[display_cols], use_container_width=True, hide_index=True)
+    else:
+        st.success("No active faults or ISO 10816 violations detected. All monitored assets operating nominally.")
+
+
 # ==============================================================================
-# TAB 2: KNOWLEDGE-DRIVEN DIAGNOSIS
+# TAB 1: FLEET TELEMETRY DASHBOARD (Auto-refreshing Fragment)
+# ==============================================================================
+with tab_dash:
+    if auto_refresh and hasattr(st, "fragment"):
+        @st.fragment(run_every=refresh_sec)
+        def _live_dash_fragment():
+            _render_fleet_dashboard_body()
+
+        _live_dash_fragment()
+    else:
+        _render_fleet_dashboard_body()
+
+
+# ==============================================================================
+# TAB 2: 24/7 LIVE MONITOR & ALERTS (Auto-refreshing Fragment)
+# ==============================================================================
+with tab_monitor:
+    if auto_refresh and hasattr(st, "fragment"):
+        @st.fragment(run_every=refresh_sec)
+        def _live_monitor_fragment():
+            _render_live_monitor_body()
+
+        _live_monitor_fragment()
+    else:
+        _render_live_monitor_body()
+
+
+# ==============================================================================
+# TAB 3: KNOWLEDGE-DRIVEN DIAGNOSIS
 # ==============================================================================
 with tab_diag:
+    fleet = get_fleet_telemetry()
     st.subheader("🔬 Automated Root-Cause Fault Diagnosis")
     st.write("Combines live IoT sensor readings with the indexed RAG industrial engineering knowledge base.")
 
     diag_col1, diag_col2 = st.columns([1, 2])
-    
+
     with diag_col1:
+        default_dev = st.session_state.get("target_diag_device", "MTR-101")
+        dev_keys = list(fleet.keys())
         target_device = st.selectbox(
             "Select IoT Equipment to Diagnose",
-            options=list(fleet.keys()),
-            index=list(fleet.keys()).index(st.session_state.get("target_diag_device", "MTR-101"))
+            options=dev_keys,
+            index=dev_keys.index(default_dev) if default_dev in dev_keys else 0,
         )
         symptom_notes = st.text_area(
             "Field Engineer Notes / Observed Symptoms (Optional)",
-            placeholder="e.g. Unusual metallic rattling, high casing heat, cavitation sound..."
+            placeholder="e.g. Unusual metallic rattling, high casing heat, cavitation sound...",
         )
         run_btn = st.button("Run AI Diagnosis", type="primary", use_container_width=True)
 
@@ -314,11 +496,11 @@ with tab_diag:
 
             with st.spinner(f"Querying RAG Vector Base and invoking {settings.LLM_PROVIDER.upper()}..."):
                 req = DiagnosisRequest(device_id=target_device, symptom_description=symptom_notes)
-                diag_res = asyncio.run(diagnostic_engine.diagnose(req, latest_telemetry=active_t))
+                diag_res = _run_async(diagnostic_engine.diagnose(req, latest_telemetry=active_t))
 
-            # Display Diagnosis Card
             sev_color = "#10b981" if diag_res.severity == "HEALTHY" else ("#f59e0b" if diag_res.severity == "WARNING" else "#ef4444")
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div style="background-color: #121826; border-left: 5px solid {sev_color}; padding: 16px; border-radius: 12px; margin-bottom: 16px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <h3 style="margin: 0; color: #fff;">{diag_res.device_id}: {diag_res.fault_identified}</h3>
@@ -330,32 +512,39 @@ with tab_diag:
                     ID: <code>{diag_res.diagnosis_id}</code> | ISO Compliance: <strong style="color: #38bdf8;">{diag_res.iso_compliance}</strong>
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
             st.markdown("#### 🔍 Root-Cause Analysis")
             st.write(diag_res.root_cause_analysis)
 
             st.markdown("#### 🛠️ Prescribed Remediation Actions")
             for action in diag_res.prescribed_actions:
-                st.markdown(f"""
+                st.markdown(
+                    f"""
                 - **Step {action.step}:** {action.action}  
                   *(Urgency: `{action.urgency}` | Assigned to: `{action.technician_role}`)*
-                """)
+                """
+                )
 
             st.markdown("#### 📚 Retrieved RAG Technical Manual References")
             for ref in diag_res.retrieved_references:
                 with st.expander(f"📄 {ref.title} — {ref.section} (Similarity: {ref.similarity_score * 100:.1f}%)"):
                     st.markdown(ref.content)
 
-            st.markdown(f"""
+            st.markdown(
+                f"""
             <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: #94a3b8; margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
                 <span>⏳ Estimated Remaining Useful Life (RUL): <strong style="color: #fbbf24;">{diag_res.estimated_rul}</strong></span>
                 <span>🤖 Diagnostics Engine: <strong style="color: #22d3ee;">{diag_res.llm_model_used}</strong></span>
             </div>
-            """, unsafe_allow_html=True)
+            """,
+                unsafe_allow_html=True,
+            )
 
 # ==============================================================================
-# TAB 3: AI COPILOT CHAT
+# TAB 4: AI COPILOT CHAT
 # ==============================================================================
 with tab_chat:
     st.subheader("💬 Industrial AI Diagnostics Copilot")
@@ -363,7 +552,10 @@ with tab_chat:
 
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = [
-            {"role": "assistant", "content": "Hello! I am your Knowledge-Driven IoT Diagnostics Copilot (Project P_311). How can I assist you with machinery health, vibration standards, or fault resolution today?"}
+            {
+                "role": "assistant",
+                "content": "Hello! I am your Knowledge-Driven IoT Diagnostics Copilot (Project P_311). How can I assist you with machinery health, vibration standards, or fault resolution today?",
+            }
         ]
 
     for msg in st.session_state.chat_history:
@@ -378,16 +570,18 @@ with tab_chat:
 
         with st.chat_message("assistant"):
             with st.spinner("Searching RAG manuals & synthesizing response..."):
-                reply = asyncio.run(diagnostic_engine.chat(user_query))
+                reply = _run_async(diagnostic_engine.chat(user_query))
                 st.markdown(reply)
                 st.session_state.chat_history.append({"role": "assistant", "content": reply})
 
 # ==============================================================================
-# TAB 4: FAULT INJECTION LAB
+# TAB 5: FAULT INJECTION LAB
 # ==============================================================================
 with tab_inject:
     st.subheader("🧪 Interactive IoT Fault Injection Lab")
-    st.write("Simulate real-world industrial failure modes on fleet machines to observe real-time MQTT telemetry shifts, threshold alarms, and RAG diagnosis responses.")
+    st.write(
+        "Simulate real-world industrial failure modes on fleet machines to observe real-time MQTT telemetry shifts, threshold alarms, and RAG diagnosis responses."
+    )
 
     inj_c1, inj_c2, inj_c3 = st.columns(3)
 
@@ -396,25 +590,29 @@ with tab_inject:
         st.caption("Triggers high-frequency peak acceleration spikes (BPFO/BPFI) and bearing temperature rise.")
         if st.button("Inject Bearing Degradation (MTR-101)", use_container_width=True):
             iot_simulator.inject_fault("MTR-101", "E101_BEARING_DEGRADATION", severity=1.0)
-            st.success("Injected E101_BEARING_DEGRADATION into MTR-101!")
+            mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices["MTR-101"]))
+            st.success("Injected E101_BEARING_DEGRADATION into MTR-101! Check Live Monitor & Alerts.")
 
         st.markdown("### 🌪️ Centrifugal Cavitation")
         st.caption("Simulates low NPSH causing vapor bubble collapse, high-frequency vibration, and severe pressure drop.")
         if st.button("Inject Cavitation (PUMP-204)", use_container_width=True):
             iot_simulator.inject_fault("PUMP-204", "E305_PUMP_CAVITATION", severity=1.0)
-            st.success("Injected E305_PUMP_CAVITATION into PUMP-204!")
+            mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices["PUMP-204"]))
+            st.success("Injected E305_PUMP_CAVITATION into PUMP-204! Check Live Monitor & Alerts.")
 
     with inj_c2:
         st.markdown("### 🔥 Stator Thermal Overheat")
         st.caption("Simulates clogged fan cowl shroud with temperature >95°C and current rise above FLA.")
         if st.button("Inject Stator Overheat (MTR-101)", use_container_width=True):
             iot_simulator.inject_fault("MTR-101", "E204_MOTOR_OVERHEAT", severity=1.0)
+            mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices["MTR-101"]))
             st.success("Injected E204_MOTOR_OVERHEAT into MTR-101!")
 
         st.markdown("### ⚖️ Rotor Unbalance")
         st.caption("1X harmonic mass imbalance pushing vibration velocity into ISO Zone D.")
         if st.button("Inject Rotor Unbalance (FAN-402)", use_container_width=True):
             iot_simulator.inject_fault("FAN-402", "E401_ROTOR_UNBALANCE", severity=1.0)
+            mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices["FAN-402"]))
             st.success("Injected E401_ROTOR_UNBALANCE into FAN-402!")
 
     with inj_c3:
@@ -422,6 +620,7 @@ with tab_inject:
         st.caption("Simulates high-resistance terminal lug causing phase imbalance >5%.")
         if st.button("Inject Phase Imbalance (CMP-301)", use_container_width=True):
             iot_simulator.inject_fault("CMP-301", "E502_PHASE_IMBALANCE", severity=1.0)
+            mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices["CMP-301"]))
             st.success("Injected E502_PHASE_IMBALANCE into CMP-301!")
 
         st.markdown("### 🔄 Normal Restoration")
@@ -429,10 +628,12 @@ with tab_inject:
         if st.button("Restore All to Normal", type="primary", use_container_width=True):
             for d in ["MTR-101", "PUMP-204", "CMP-301", "FAN-402"]:
                 iot_simulator.inject_fault(d, "NORMAL", severity=0.0)
+                mqtt_manager._handle_telemetry(iot_simulator._generate_telemetry(iot_simulator.devices[d]))
+            mqtt_manager.resolve_all_alerts()
             st.success("All machines restored to healthy operating baseline!")
 
 # ==============================================================================
-# TAB 5: RAG KNOWLEDGE BASE
+# TAB 6: RAG KNOWLEDGE BASE
 # ==============================================================================
 with tab_kb:
     st.subheader("📚 Industrial Equipment Knowledge Base")
@@ -455,40 +656,41 @@ with tab_kb:
             st.success(f"Indexed {uploaded_file.name} successfully! Total chunks in memory: {total_chunks}")
 
 # ==============================================================================
-# TAB 6: 24/7 CLOUD DEPLOYMENT
+# TAB 7: 24/7 CLOUD DEPLOYMENT & KEEP-ALIVE MONITORING
 # ==============================================================================
 with tab_deploy:
-    st.subheader("🌐 Deploying 24/7 on Streamlit Community Cloud")
-    st.markdown("""
-    You can host this assistant for **FREE 24/7 with zero server costs** on **Streamlit Community Cloud** ([share.streamlit.io](https://share.streamlit.io)):
+    st.subheader("🌐 24/7 Universal Access & Uptime Monitoring")
+    st.markdown(
+        f"""
+    ### 🔗 Verified Public Links (Accessible on Any Device & Network)
+    - **Live Web Application:** [{LIVE_APP_URL}]({LIVE_APP_URL})
+    - **Live Health Check Endpoint:** `{LIVE_HEALTH_URL}`
+    - **Public GitHub Repository:** [{GITHUB_REPO_URL}]({GITHUB_REPO_URL})
 
-    ### 3-Step 24/7 Deployment:
+    ---
 
-    1. **Push this code to GitHub**:
+    ### ⏱️ Keep-Alive 24/7 Monitoring (Prevent Streamlit Sleep)
+    Streamlit Community Cloud pauses inactive free-tier apps after extended inactivity. To guarantee **true 24/7 zero-sleep availability with downtime alerts**:
+
+    1. **Free Cloud Monitor (cron-job.org / UptimeRobot — Recommended):**
+       - Sign in at [cron-job.org](https://cron-job.org) or [uptimerobot.com](https://uptimerobot.com).
+       - Create a new HTTP(S) monitor / cron job every **10 minutes** targeting:
+         ```text
+         {LIVE_HEALTH_URL}
+         ```
+       - Enable email alerts so you are notified immediately if the app ever goes offline.
+
+    2. **Included Standalone Python Monitor (`keep_alive_monitor.py`):**
+       Run from any always-on machine or GitHub Action:
        ```bash
-       git init
-       git add .
-       git commit -m "Initial commit for P_311 IoT Fault Diagnosis Assistant"
-       git branch -M main
-       git remote add origin https://github.com/<your-username>/<your-repo-name>.git
-       git push -u origin main
+       python keep_alive_monitor.py --loop --interval 600
        ```
 
-    2. **Connect to Streamlit Cloud**:
-       - Go to [share.streamlit.io](https://share.streamlit.io) and log in with GitHub.
-       - Click **"New app"**.
-       - Select your repository and branch (`main`).
-       - Set **Main file path** to: `streamlit_app.py`.
-
-    3. **Set Secrets (Optional)**:
-       Under **Advanced Settings > Secrets**, you can add your API keys:
+    3. **Optional API Secrets (Streamlit Cloud → Settings → Secrets):**
        ```toml
-       GEMINI_API_KEY = "your-gemini-api-key"
+       GEMINI_API_KEY = "your-google-gemini-api-key"
        MQTT_BROKER_HOST = "broker.emqx.io"
        MQTT_BROKER_PORT = 1883
        ```
-       Click **Deploy!**
-
-    Your app will be live 24/7 at a permanent URL like:
-    `https://iot-fault-diagnosis-p311.streamlit.app` accessible from any smartphone, tablet, or PC worldwide!
-    """)
+    """
+    )
