@@ -196,4 +196,45 @@ def add_styled_table(doc, headers, data, col_widths=None):
     doc.add_paragraph().paragraph_format.space_after = Pt(6)
     return tbl
 
+def add_code_block(doc, code_text, title=None):
+    """Add a styled monospace code block table for source code sections."""
+    if title:
+        p_lbl = doc.add_paragraph()
+        p_lbl.paragraph_format.space_before = Pt(6)
+        p_lbl.paragraph_format.space_after = Pt(2)
+        p_lbl.paragraph_format.keep_with_next = True
+        r_lbl = p_lbl.add_run(title)
+        r_lbl.bold = True
+        r_lbl.font.name = "Arial"
+        r_lbl.font.size = Pt(9.5)
+        r_lbl.font.color.rgb = RGBColor(11, 44, 91)
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    cell = tbl.cell(0, 0)
+    set_cell_background(cell, "F1F5F9")
+    set_cell_margins(cell, top=120, bottom=120, left=180, right=160)
+
+    tcPr = cell._tc.get_or_add_tcPr()
+    borders = parse_xml(f'''
+        <w:tcBorders {nsdecls("w")}>
+            <w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+            <w:left w:val="single" w:sz="18" w:space="0" w:color="0F172A"/>
+            <w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+            <w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>
+        </w:tcBorders>
+    ''')
+    tcPr.append(borders)
+
+    p = cell.paragraphs[0]
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.line_spacing = 1.08
+    run = p.add_run(code_text.strip("\n"))
+    run.font.name = "Consolas"
+    run.font.size = Pt(8)
+    run.font.color.rgb = RGBColor(15, 23, 42)
+    doc.add_paragraph().paragraph_format.space_after = Pt(6)
+    return tbl
+
 print("Builder helper functions loaded.")

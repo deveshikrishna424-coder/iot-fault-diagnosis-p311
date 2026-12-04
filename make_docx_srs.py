@@ -20,7 +20,8 @@ from make_docx_helpers import (
     style_heading_3,
     add_body_p,
     add_bullet,
-    add_styled_table
+    add_styled_table,
+    add_code_block
 )
 
 def build_srs_docx():
@@ -70,7 +71,7 @@ def build_srs_docx():
         ["Document Type", "Software Requirements Specification (SRS)"],
         ["Project Name", "Knowledge driven IoT fault diagnosis assistant"],
         ["Project ID", "P_311"],
-        ["Version", "1.0"],
+        ["Version", "1.1"],
         ["Status", "Final Project Specification"],
         ["Candidate Name", "Deveshi Krishna"],
         ["University Roll Number", "2400320310065"],
@@ -102,7 +103,7 @@ def build_srs_docx():
     doc_control_data = [
         ["Project Name", "Knowledge driven IoT fault diagnosis assistant (P_311)"],
         ["Document", "Software Requirements Specification"],
-        ["Version", "1.0"],
+        ["Version", "1.1"],
         ["Release Status", "Baseline / Final Project Submission"],
         ["Live Web Application", "https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/"],
         ["GitHub Repository", "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311"],
@@ -117,7 +118,8 @@ def build_srs_docx():
     rev_data = [
         ["0.1", "October 2026", "Initial requirements, MQTT ingestion schemas, RAG architecture concept", "Deveshi Krishna"],
         ["0.5", "October 2026", "Added ISO 10816-3 standard tables, hybrid TF-IDF vector store, multi-provider LLM engine", "Project Team"],
-        ["1.0", "November 2026", "Complete baseline SRS with 22 structured sections, Streamlit Cloud deployment specs, and verified test suite", "Deveshi Krishna"]
+        ["1.0", "November 2026", "Complete baseline SRS with 22 structured sections, Streamlit Cloud deployment specs, and verified test suite", "Deveshi Krishna"],
+        ["1.1", "December 2026", "Added Source Code Implementation section, 24/7 live monitoring fragments, and Playwright keep-alive automation", "Deveshi Krishna"]
     ]
     add_styled_table(doc, ["Version", "Date", "Description", "Author"], rev_data, col_widths=[0.8, 1.2, 3.4, 1.4])
 
@@ -154,13 +156,14 @@ def build_srs_docx():
         ["19. Security, Validation and Reliability", "19"],
         ["20. Testing and Acceptance Criteria", "20"],
         ["21. Deployment, Maintenance and Future Enhancements", "21"],
-        ["22. Conclusion and References", "22"]
+        ["22. Source Code Implementation", "22"],
+        ["23. Conclusion and References", "23"]
     ]
     add_styled_table(doc, ["Section", "Page"], toc_data, col_widths=[5.6, 1.2])
 
     add_callout(
         doc,
-        "The report is intentionally structured as a 22-page submission-ready SRS matching academic evaluation criteria.",
+        "The report is intentionally structured as a 23-page submission-ready SRS matching academic evaluation criteria.",
         title="Navigation Note"
     )
 
@@ -602,13 +605,244 @@ def build_srs_docx():
     add_styled_table(doc, ["Enhancement", "Expected Benefit"], enh_data, col_widths=[2.4, 4.4])
 
     # =========================================================================
-    # SECTION 22: CONCLUSION AND REFERENCES
+    # SECTION 22: SOURCE CODE IMPLEMENTATION
     # =========================================================================
-    style_heading_1(doc, "22. Conclusion and References")
-    style_heading_2(doc, "22.1 Conclusion")
-    add_body_p(doc, "This Software Requirements Specification defines an intelligent, full-stack cyber-physical platform for the Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311). The system bridges multi-sensor edge acquisition with an automated ISO 10816-3 vibration standard classifier, a hybrid vector RAG retrieval store, and a generative LLM diagnostic engine capable of synthesizing root-cause analyses and prioritized remediation actions in under 3 seconds. By hosting the application 24/7 on Streamlit Community Cloud (https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/) and GitHub, the platform proves that enterprise-grade predictive maintenance can be delivered at zero ongoing operational cost.")
+    doc.add_page_break()
+    style_heading_1(doc, "22. Source Code Implementation")
+    add_body_p(doc, "This section documents the core production source modules implemented in Python 3.11+ for Project P_311, covering MQTT telemetry ingestion, RAG hybrid vector retrieval, ISO 10816-3 classification, multi-provider LLM diagnostics, live Streamlit UI fragments, and 24/7 cloud keep-alive automation.")
 
-    style_heading_2(doc, "22.2 Key Deliverables")
+    style_heading_2(doc, "22.1 Project Repository Directory Structure")
+    add_code_block(
+        doc,
+        """P_311_IoT_Fault_Diagnosis_Assistant/
+├── .github/workflows/
+│   └── keep_alive.yml            # 24/7 Playwright cloud keep-alive schedule (every 6h)
+├── .streamlit/
+│   └── config.toml               # Dark SCADA UI theme configuration
+├── app/
+│   ├── api/app.py                # FastAPI REST endpoints & WebSocket broadcast hub
+│   ├── config.py                 # Central Pydantic settings (MQTT, LLM, RAG, Tunnel)
+│   ├── data/knowledge_docs/      # Curated ISO 10816, Motor, Pump, Compressor & FMEA manuals
+│   ├── llm/diagnosis_engine.py   # Gemini, OpenAI & deterministic Expert RAG Synthesizer
+│   ├── models/                   # Pydantic TelemetryData, DiagnosisRequest & Response models
+│   ├── mqtt/client.py            # Paho-MQTT v2 ingestion, ISO zones, SQLite alert logging
+│   ├── mqtt/simulator.py         # Physics-based 4-asset simulator & fault injection engine
+│   ├── rag/store.py              # TF-IDF (1-3 gram) Cosine Similarity RAG vector store
+│   └── remote/tunnel.py          # Cloudflare Quick Tunnel public HTTPS manager
+├── tests/                        # 15 unit & integration tests (RAG, Diagnosis, MQTT, API)
+├── keep_alive_monitor.py         # Standalone HTTP + Playwright uptime & wake-up monitor
+├── main.py                       # FastAPI Uvicorn server launcher
+├── requirements.txt              # Python package dependencies
+└── streamlit_app.py              # Main 24/7 Streamlit Cloud Web Cockpit entrypoint""",
+        title="Repository Structure (deveshikrishna424-coder/iot-fault-diagnosis-p311)"
+    )
+
+    style_heading_2(doc, "22.2 MQTT Telemetry Ingestion & ISO 10816-3 Classifier (app/mqtt/client.py)")
+    add_code_block(
+        doc,
+        """def _handle_telemetry(self, data: dict):
+    telemetry = TelemetryData(**data)
+
+    # Auto ISO 10816-3 Zone calculation
+    if telemetry.vibration_rms < 1.4:
+        iso_zone = "Zone A"
+    elif telemetry.vibration_rms < 2.8:
+        iso_zone = "Zone B"
+    elif telemetry.vibration_rms < 4.5:
+        iso_zone = "Zone C"
+    else:
+        iso_zone = "Zone D"
+    telemetry.iso_zone = iso_zone
+
+    # Anomaly trigger & Equipment Health Index estimation
+    is_anomaly = iso_zone in ("Zone C", "Zone D") or telemetry.temperature > 80 or telemetry.fault_code != "NORMAL"
+    telemetry.is_anomaly = is_anomaly
+
+    deductions = 0.0
+    if telemetry.vibration_rms > 1.4:
+        deductions += min(45.0, (telemetry.vibration_rms - 1.4) * 8.0)
+    if telemetry.vibration_peak > 1.0:
+        deductions += min(30.0, (telemetry.vibration_peak - 1.0) * 12.0)
+    if telemetry.temperature > 65.0:
+        deductions += min(25.0, (telemetry.temperature - 65.0) * 1.5)
+    telemetry.health_index = max(5.0, round(100.0 - deductions, 1))
+
+    with self._lock:
+        self.latest_devices[telemetry.device_id] = telemetry
+        self.total_messages += 1
+        self.last_telemetry_time = telemetry.timestamp
+
+    self._save_telemetry_to_db(telemetry)
+    if is_anomaly:
+        severity = "CRITICAL" if iso_zone == "Zone D" or telemetry.temperature > 90 else "WARNING"
+        alert_payload = {
+            "device_id": telemetry.device_id,
+            "severity": severity,
+            "fault_code": telemetry.fault_code,
+            "message": f"ISO {iso_zone} ({telemetry.fault_code}): Vib {telemetry.vibration_rms} mm/s, Peak {telemetry.vibration_peak} g, Temp {telemetry.temperature}°C",
+            "timestamp": telemetry.timestamp,
+            "resolved": False,
+        }
+        if self._should_emit_alert(telemetry.device_id, telemetry.fault_code):
+            self._handle_alert(alert_payload, persist=True)
+            self.publish_alert(alert_payload)""",
+        title="Excerpt: app/mqtt/client.py — Telemetry Processing, ISO Zoning & Alert Dispatch"
+    )
+
+    style_heading_2(doc, "22.3 RAG Hybrid Vector Store & Semantic Retrieval (app/rag/store.py)")
+    add_code_block(
+        doc,
+        """def load_and_index(self):
+    \"\"\"Load all documents from knowledge directory and build hybrid vector index.\"\"\"
+    all_chunks = []
+    for ext in ("*.md", "*.txt"):
+        for file in self.docs_dir.glob(ext):
+            all_chunks.extend(self.chunk_document(file))
+
+    self.chunks = all_chunks
+    corpus = [f"{c['title']} {c['section']} {c['category']} {c['content']}" for c in self.chunks]
+    self.vectorizer = TfidfVectorizer(
+        ngram_range=(1, 3),
+        stop_words="english",
+        sublinear_tf=True
+    )
+    self.tfidf_matrix = self.vectorizer.fit_transform(corpus)
+
+def search(self, query: str, top_k: int = 4, category_filter: Optional[str] = None) -> List[KnowledgeChunk]:
+    \"\"\"Perform semantic similarity search against knowledge chunks.\"\"\"
+    query_vec = self.vectorizer.transform([query])
+    similarities = cosine_similarity(query_vec, self.tfidf_matrix).flatten()
+    ranked_indices = np.argsort(similarities)[::-1]
+
+    results = []
+    for idx in ranked_indices:
+        score = float(similarities[idx])
+        chunk = self.chunks[idx]
+        if len(results) < top_k and (score > 0.05 or len(results) == 0):
+            results.append(KnowledgeChunk(
+                doc_id=chunk["doc_id"],
+                title=chunk["title"],
+                category=chunk["category"],
+                section=chunk["section"],
+                content=chunk["content"],
+                similarity_score=round(score, 4)
+            ))
+    return results""",
+        title="Excerpt: app/rag/store.py — TF-IDF N-Gram Vectorization & Cosine Search"
+    )
+
+    style_heading_2(doc, "22.4 LLM & Expert Diagnostic Engine (app/llm/diagnosis_engine.py)")
+    add_code_block(
+        doc,
+        """async def diagnose(self, request: DiagnosisRequest, latest_telemetry: Optional[TelemetryData] = None) -> DiagnosisResponse:
+    \"\"\"Run full RAG + LLM diagnosis on IoT machine.\"\"\"
+    telemetry = request.custom_telemetry or latest_telemetry
+    iso_info = self.evaluate_iso_zone(telemetry.vibration_rms)
+
+    search_query = (
+        f"{telemetry.device_type} {telemetry.fault_code} vibration {telemetry.vibration_rms} mm/s "
+        f"temperature {telemetry.temperature}C {request.symptom_description or ''}"
+    )
+    retrieved_chunks = vector_store.search(search_query, top_k=settings.RAG_TOP_K)
+    rag_context = self._build_rag_context(retrieved_chunks)
+
+    diagnosis_response = None
+    used_model = "Expert Rule & RAG Synthesis"
+    if self.gemini_key and self.provider == "gemini":
+        try:
+            diagnosis_response = await self._call_gemini_diagnose(request, telemetry, iso_info, rag_context, retrieved_chunks)
+            used_model = f"Google Gemini ({settings.GEMINI_MODEL})"
+        except Exception as e:
+            print(f"[LLM] Gemini call failed: {e}. Falling back to Expert RAG Engine.")
+
+    if diagnosis_response is None:
+        diagnosis_response = self._synthesize_expert_diagnosis(request, telemetry, iso_info, retrieved_chunks)
+
+    diagnosis_response.llm_model_used = used_model
+    return diagnosis_response""",
+        title="Excerpt: app/llm/diagnosis_engine.py — RAG + Multi-Provider LLM Pipeline"
+    )
+
+    style_heading_2(doc, "22.5 24/7 Streamlit Live Monitoring & Fragment Auto-Refresh (streamlit_app.py)")
+    add_code_block(
+        doc,
+        """@st.cache_resource
+def init_backend_services():
+    \"\"\"Start MQTT manager, Simulator, and index RAG vector base.\"\"\"
+    if not vector_store.chunks:
+        vector_store.load_and_index()
+    mqtt_manager.start()
+    iot_simulator.start()
+    return True
+
+init_backend_services()
+
+with tab_dash:
+    if auto_refresh and hasattr(st, "fragment"):
+        @st.fragment(run_every=refresh_sec)
+        def _live_dash_fragment():
+            _render_fleet_dashboard_body()
+
+        _live_dash_fragment()
+    else:
+        _render_fleet_dashboard_body()""",
+        title="Excerpt: streamlit_app.py — Cached Backend Services & Non-Blocking Fragment Refresh"
+    )
+
+    style_heading_2(doc, "22.6 24/7 Cloud Keep-Alive Monitor & GitHub Workflow")
+    add_code_block(
+        doc,
+        """# keep_alive_monitor.py — Headless Playwright Wake-Up & Uptime Check
+def wake_with_playwright(url: str = DEFAULT_APP_URL) -> bool:
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(5000)
+        wake_btn = page.get_by_role("button", name="Yes, get this app back up!")
+        if wake_btn.count() > 0:
+            wake_btn.click()
+            page.wait_for_timeout(35000)
+        title = page.title()
+        browser.close()
+        return "IoT Fault Diagnosis" in title or "Streamlit" in title""",
+        title="Excerpt: keep_alive_monitor.py — Automated Cloud Wake-Up"
+    )
+    add_code_block(
+        doc,
+        """name: Keep Streamlit App Awake 24/7
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+jobs:
+  keep-awake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install httpx playwright
+          playwright install chromium
+      - name: Visit and Wake Streamlit App
+        run: python keep_alive_monitor.py --playwright""",
+        title="Excerpt: .github/workflows/keep_alive.yml — GitHub Actions 24/7 Scheduler"
+    )
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # SECTION 23: CONCLUSION AND REFERENCES
+    # =========================================================================
+    style_heading_1(doc, "23. Conclusion and References")
+    style_heading_2(doc, "23.1 Conclusion")
+    add_body_p(doc, "This Software Requirements Specification defines an intelligent, full-stack cyber-physical platform for the Knowledge Driven IoT Fault Diagnosis Assistant (Project ID: P_311). The system bridges multi-sensor edge acquisition with an automated ISO 10816-3 vibration standard classifier, a hybrid vector RAG retrieval store, and a generative LLM diagnostic engine capable of synthesizing root-cause analyses and prioritized remediation actions in under 3 seconds. By hosting the application 24/7 on Streamlit Community Cloud (https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/) and GitHub with automated Playwright keep-alive scheduling, the platform proves that enterprise-grade predictive maintenance can be delivered at zero ongoing operational cost.")
+
+    style_heading_2(doc, "23.2 Key Deliverables")
     add_bullet(doc, "https://deveshikrishna424-coder-iot-fault-diagnosi-streamlit-app-hssttm.streamlit.app/", bold_prefix="Streamlit Web Cockpit: ")
     add_bullet(doc, "https://github.com/deveshikrishna424-coder/iot-fault-diagnosis-p311", bold_prefix="GitHub Code Repository: ")
     add_bullet(doc, "streamlit_app.py with custom dark SCADA theme.", bold_prefix="Streamlit Application: ")
@@ -617,7 +851,7 @@ def build_srs_docx():
     add_bullet(doc, "Gemini, OpenAI, and deterministic Expert Knowledge Synthesizer in app/llm/diagnosis_engine.py.", bold_prefix="LLM Engine: ")
     add_bullet(doc, "15 unit and integration tests passing 100% of test cases.", bold_prefix="Verified Test Suite: ")
 
-    style_heading_2(doc, "22.3 References / Technical Documentation")
+    style_heading_2(doc, "23.3 References / Technical Documentation")
     ref_data = [
         ["ISO 10816-3:2009", "Mechanical vibration evaluation of industrial machines (Zones A, B, C, D)."],
         ["OSHA 29 CFR 1910.147", "Mandatory Lockout / Tagout (LOTO) protocols for electrical and mechanical isolation."],
@@ -629,10 +863,17 @@ def build_srs_docx():
     ]
     add_styled_table(doc, ["Reference", "Use in Project"], ref_data, col_widths=[2.4, 4.4])
 
-    # Save to file
+    # Save updated document (v1.1) and update base filename if not locked by Word
+    updated_path = Path("SRS_Report_P311_Deveshi_Krishna_v1.1.docx")
+    doc.save(updated_path)
+    print(f"Successfully generated {updated_path.resolve()}")
+
     out_path = Path("SRS_Report_P311_Deveshi_Krishna.docx")
-    doc.save(out_path)
-    print(f"Successfully generated {out_path.resolve()}")
+    try:
+        doc.save(out_path)
+        print(f"Successfully updated {out_path.resolve()}")
+    except PermissionError:
+        print(f"Note: {out_path.name} is currently open in another app; use {updated_path.name}.")
 
 if __name__ == "__main__":
     build_srs_docx()
